@@ -1,0 +1,14 @@
+# Environnement & secrets
+.env
+*.env
+
+# Environnement virtuel & cache Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Base de données locale & fichiers statiques collectés
+db.sqlite3
+staticfiles/
+.idea/
