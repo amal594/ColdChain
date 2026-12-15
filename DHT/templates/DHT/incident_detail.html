@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ColdChain IoT — Incident #{{ incident.id }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #f1f5f9;
+            --surface: #ffffff;
+            --text: #0f172a;
+            --muted: #64748b;
+            --border: #e2e8f0;
+            --primary: #2563eb;
+            --danger: #ef4444;
+            --success: #10b981;
+            --radius: 14px;
+            --shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+        .navbar {
+            background: #0f172a;
+            color: #fff;
+            padding: 16px 32px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 1.2rem;
+            font-weight: 700;
+        }
+        .brand-icon {
+            background: var(--primary);
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            display: grid;
+            place-items: center;
+        }
+        .nav-links { display: flex; gap: 12px; }
+        .nav-btn {
+            color: #e2e8f0;
+            text-decoration: none;
+            padding: 7px 14px;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            font-size: 0.875rem;
+        }
+        .nav-btn:hover { background: #1e293b; color: #fff; }
+        .container { max-width: 980px; margin: 28px auto; padding: 0 20px 40px; }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 24px;
+            box-shadow: var(--shadow);
+            margin-bottom: 20px;
+        }
+        .top-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 18px;
+        }
+        h1 { font-size: 1.3rem; font-weight: 700; }
+        .badge {
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 700;
+        }
+        .badge-open { background: #fee2e2; color: #991b1b; }
+        .badge-closed { background: #dcfce7; color: #166534; }
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+        }
+        .stat-box {
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px;
+        }
+        .stat-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+        .stat-val { font-size: 1.2rem; font-weight: 700; margin-top: 4px; }
+        .op-card {
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 14px;
+            background: #fafbfc;
+        }
+        .op-card:last-child { margin-bottom: 0; }
+        .op-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .op-title { font-weight: 700; }
+        .ack-yes { color: #059669; font-weight: 600; font-size: 0.85rem; }
+        .ack-no { color: var(--muted); font-size: 0.85rem; }
+        .comment-box {
+            background: #fff;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 0.92rem;
+            margin-top: 6px;
+        }
+        .meta-small { font-size: 0.8rem; color: var(--muted); margin-top: 8px; }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="brand">
+            <div class="brand-icon">❄️</div>
+            <span>ColdChain <span style="font-weight:400; color:#94a3b8;">IoT</span></span>
+        </div>
+        <div class="nav-links">
+            <a href="{% url 'dashboard' %}" class="nav-btn">Dashboard</a>
+            <a href="{% url 'incident_archive' %}" class="nav-btn">Archive</a>
+        </div>
+    </nav>
+
+    <main class="container">
+        <section class="card">
+            <div class="top-row">
+                <h1>Détails de l'Incident #{{ incident.id }}</h1>
+                {% if incident.is_open %}
+                    <span class="badge badge-open">EN COURS</span>
+                {% else %}
+                    <span class="badge badge-closed">CLÔTURÉ</span>
+                {% endif %}
+            </div>
+
+            <div class="summary-grid">
+                <div class="stat-box">
+                    <div class="stat-label">Début</div>
+                    <div class="stat-val">{{ incident.start_at|date:"d/m/Y H:i:s" }}</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Fin</div>
+                    <div class="stat-val">{% if incident.end_at %}{{ incident.end_at|date:"d/m/Y H:i:s" }}{% else %}En cours{% endif %}</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Compteur alertes</div>
+                    <div class="stat-val">{{ incident.counter }}</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Température max</div>
+                    <div class="stat-val" style="color:var(--danger);">{{ incident.max_temp|floatformat:1 }} °C</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="card">
+            <h2 style="font-size:1.05rem; font-weight:700; margin-bottom:14px;">Suivi Opérateurs (Accusés & Commentaires)</h2>
+
+            <div class="op-card">
+                <div class="op-head">
+                    <span class="op-title">Opérateur 1</span>
+                    {% if incident.op1_ack %}<span class="ack-yes">Accusé validé ✅</span>{% else %}<span class="ack-no">Non validé</span>{% endif %}
+                </div>
+                <div class="comment-box">{{ incident.op1_comment|default:"Aucun commentaire." }}</div>
+                <div class="meta-small">Enregistré le : {% if incident.op1_saved_at %}{{ incident.op1_saved_at|date:"d/m/Y H:i:s" }}{% else %}-{% endif %}</div>
+            </div>
+
+            <div class="op-card">
+                <div class="op-head">
+                    <span class="op-title">Opérateur 2</span>
+                    {% if incident.op2_ack %}<span class="ack-yes">Accusé validé ✅</span>{% else %}<span class="ack-no">Non validé</span>{% endif %}
+                </div>
+                <div class="comment-box">{{ incident.op2_comment|default:"Aucun commentaire." }}</div>
+                <div class="meta-small">Enregistré le : {% if incident.op2_saved_at %}{{ incident.op2_saved_at|date:"d/m/Y H:i:s" }}{% else %}-{% endif %}</div>
+            </div>
+
+            <div class="op-card">
+                <div class="op-head">
+                    <span class="op-title">Opérateur 3</span>
+                    {% if incident.op3_ack %}<span class="ack-yes">Accusé validé ✅</span>{% else %}<span class="ack-no">Non validé</span>{% endif %}
+                </div>
+                <div class="comment-box">{{ incident.op3_comment|default:"Aucun commentaire." }}</div>
+                <div class="meta-small">Enregistré le : {% if incident.op3_saved_at %}{{ incident.op3_saved_at|date:"d/m/Y H:i:s" }}{% else %}-{% endif %}</div>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>COLDCHAIN // MISSION CONTROL TELEMETRY</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-void: #050811;
+            --bg-panel: #0b1120;
+            --bg-panel-2: #0f172a;
+            --border: rgba(56, 189, 248, 0.16);
+            --border-strong: rgba(56, 189, 248, 0.35);
+            --text-main: #f1f5f9;
+            --text-dim: #7dd3fc;
+            --text-muted: #64748b;
+            --cyan: #38bdf8;
+            --emerald: #10b981;
+            --rose: #fb7185;
+            --amber: #fbbf24;
+            --radius: 12px;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background:
+                radial-gradient(circle at 15% 10%, rgba(14, 165, 233, 0.12), transparent 38%),
+                radial-gradient(circle at 85% 0%, rgba(244, 63, 94, 0.08), transparent 35%),
+                linear-gradient(180deg, #050811 0%, #070c18 100%);
+            color: var(--text-main);
+            min-height: 100vh;
+            line-height: 1.45;
+        }
+
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        .hidden { display: none !important; }
+
+        /* Top Mission Bar */
+        .topbar {
+            background: rgba(8, 13, 26, 0.92);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border);
+            padding: 14px 24px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            position: sticky;
+            top: 0;
+            z-index: 30;
+        }
+
+        .mission-id {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .mission-tag {
+            background: rgba(56, 189, 248, 0.12);
+            border: 1px solid var(--border-strong);
+            color: var(--cyan);
+            padding: 5px 10px;
+            border-radius: 6px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+        }
+
+        .mission-title {
+            font-size: 1.05rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+        }
+
+        .mission-sub {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .top-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .telemetry-link, .mini-btn {
+            color: var(--text-main);
+            text-decoration: none;
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            padding: 7px 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--bg-panel-2);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .telemetry-link:hover, .mini-btn:hover {
+            border-color: var(--cyan);
+            color: var(--cyan);
+        }
+
+        .lock-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            background: rgba(16, 185, 129, 0.1);
+            color: #34d399;
+            font-size: 0.74rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+        }
+
+        .lock-status.is-stale {
+            border-color: rgba(251, 191, 36, 0.45);
+            background: rgba(251, 191, 36, 0.14);
+            color: var(--amber);
+        }
+
+        .beacon {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--emerald);
+            box-shadow: 0 0 10px var(--emerald);
+            animation: blink 1.6s infinite;
+        }
+
+        .lock-status.is-stale .beacon {
+            background: var(--amber);
+            box-shadow: 0 0 10px var(--amber);
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.35; transform: scale(0.8); }
+        }
+
+        /* Threshold Alert Button (< 2°C or > 8°C) */
+        .threshold-alert-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 14px;
+            border-radius: 8px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.74rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            cursor: pointer;
+            border: 1px solid rgba(16, 185, 129, 0.4);
+            background: rgba(16, 185, 129, 0.14);
+            color: #6ee7b7;
+            transition: all 0.2s ease;
+        }
+
+        .threshold-alert-btn.is-breach {
+            background: rgba(244, 63, 94, 0.22);
+            border-color: var(--rose);
+            color: #fda4af;
+            box-shadow: 0 0 16px rgba(244, 63, 94, 0.35);
+            animation: alertPulse 1.3s infinite;
+        }
+
+        @keyframes alertPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+        }
+
+        .alert-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+
+        /* Shell with Left Sidebar */
+        .app-shell {
+            display: flex;
+            min-height: calc(100vh - 65px);
+        }
+
+        .sidebar {
+            width: 270px;
+            flex-shrink: 0;
+            background: rgba(7, 12, 24, 0.94);
+            border-right: 1px solid var(--border);
+            padding: 20px 14px;
+            position: sticky;
+            top: 65px;
+            height: calc(100vh - 65px);
+            overflow-y: auto;
+        }
+
+        .sidebar-label {
+            font-size: 0.68rem;
+            font-weight: 700;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            padding: 0 10px 10px;
+        }
+
+        .side-nav {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+
+        .side-item {
+            border-radius: 9px;
+            border: 1px solid rgba(56, 189, 248, 0.12);
+            background: rgba(15, 23, 42, 0.55);
+            overflow: hidden;
+        }
+
+        .side-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .side-link {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            padding: 10px 10px 10px 12px;
+            text-decoration: none;
+            color: #cbd5e1;
+            font-size: 0.85rem;
+            font-weight: 600;
+            transition: all 0.15s ease;
+        }
+
+        .side-link:hover,
+        .side-link.active {
+            color: var(--cyan);
+        }
+
+        .side-plus-btn {
+            width: 28px;
+            height: 28px;
+            margin-right: 8px;
+            border-radius: 7px;
+            border: 1px solid var(--border);
+            background: rgba(56, 189, 248, 0.12);
+            color: var(--cyan);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.95rem;
+            font-weight: 700;
+            line-height: 1;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .side-plus-btn:hover,
+        .side-plus-btn.is-open {
+            background: rgba(56, 189, 248, 0.25);
+            border-color: var(--cyan);
+            color: #ffffff;
+        }
+
+        .side-detail-box {
+            padding: 10px 12px 12px;
+            border-top: 1px dashed rgba(56, 189, 248, 0.22);
+            background: rgba(5, 9, 20, 0.78);
+            font-size: 0.76rem;
+            color: #cbd5e1;
+        }
+
+        .side-detail-box strong {
+            color: var(--cyan);
+        }
+
+        /* Main Content */
+        .container {
+            flex: 1;
+            min-width: 0;
+            max-width: 1260px;
+            margin: 24px auto;
+            padding: 0 22px 44px;
+        }
+
+        .kpi-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+            gap: 18px;
+            margin-bottom: 20px;
+        }
+
+        .panel {
+            background: linear-gradient(180deg, rgba(15, 23, 42, 0.9) 0%, rgba(11, 17, 32, 0.95) 100%);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 20px;
+            margin-bottom: 20px;
+            position: relative;
+            overflow: hidden;
+            scroll-margin-top: 84px;
+        }
+
+        .panel::before {
+            content: "";
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.5), transparent);
+        }
+
+        .kpi-row .panel { margin-bottom: 0; }
+
+        .panel-head {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .head-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .label-code {
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+
+        .chip {
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            padding: 4px 10px;
+            border-radius: 6px;
+            text-transform: uppercase;
+        }
+
+        .chip-nominal {
+            background: rgba(16, 185, 129, 0.14);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.35);
+        }
+
+        .chip-critical {
+            background: rgba(251, 113, 133, 0.16);
+            color: #fda4af;
+            border: 1px solid rgba(251, 113, 133, 0.45);
+            box-shadow: 0 0 14px rgba(244, 63, 94, 0.2);
+        }
+
+        .chip-cyan {
+            background: rgba(56, 189, 248, 0.12);
+            color: var(--cyan);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+        }
+
+        .readout {
+            font-size: 2.45rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            margin: 4px 0 8px;
+        }
+
+        .readout-temp { color: var(--rose); text-shadow: 0 0 22px rgba(251, 113, 133, 0.22); }
+        .readout-hum { color: var(--cyan); text-shadow: 0 0 22px rgba(56, 189, 248, 0.22); }
+
+        .sub-readout {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+
+        .gauge-track {
+            height: 6px;
+            width: 100%;
+            background: rgba(148, 163, 184, 0.14);
+            border-radius: 999px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .gauge-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #0284c7, #38bdf8, #67e8f9);
+            border-radius: 999px;
+            transition: width 0.35s ease;
+        }
+
+        .cmd-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 14px;
+        }
+
+        .cmd-btn {
+            width: 100%;
+            padding: 11px 12px;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: all 0.15s;
+        }
+
+        .cmd-on {
+            background: rgba(16, 185, 129, 0.18);
+            color: #6ee7b7;
+            border-color: rgba(16, 185, 129, 0.45);
+        }
+        .cmd-on:hover { background: rgba(16, 185, 129, 0.28); }
+
+        .cmd-off {
+            background: rgba(244, 63, 94, 0.18);
+            color: #fda4af;
+            border-color: rgba(244, 63, 94, 0.45);
+        }
+        .cmd-off:hover { background: rgba(244, 63, 94, 0.28); }
+
+        .btn-ack {
+            background: rgba(56, 189, 248, 0.16);
+            color: var(--cyan);
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            padding: 7px 14px;
+            border-radius: 7px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+        .btn-ack:hover { background: rgba(56, 189, 248, 0.26); }
+
+        /* Incident Section */
+        .inc-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding-bottom: 14px;
+            margin-bottom: 16px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .inc-metrics {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            font-size: 0.85rem;
+        }
+
+        .ops-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 14px;
+        }
+
+        .op-module {
+            background: rgba(6, 10, 20, 0.72);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 15px;
+        }
+
+        .op-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .op-title { font-weight: 700; font-size: 0.9rem; letter-spacing: 0.04em; }
+
+        .ack-toggle {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.82rem;
+            color: #cbd5e1;
+            margin-bottom: 10px;
+            cursor: pointer;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 70px;
+            background: #050914;
+            color: var(--text-main);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            border-radius: 8px;
+            padding: 9px 11px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            margin-bottom: 10px;
+            resize: vertical;
+        }
+        textarea:focus { outline: none; border-color: var(--cyan); }
+
+        .op-bottom {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .op-stamp { font-size: 0.72rem; color: var(--text-muted); }
+        .op-confirmed { font-size: 0.78rem; color: #34d399; margin-top: 8px; }
+
+        .params-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 14px;
+            font-size: 0.84rem;
+        }
+
+        .param-box {
+            background: rgba(6, 10, 20, 0.65);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 13px 15px;
+        }
+
+        /* Chart */
+        .chart-box {
+            position: relative;
+            height: 350px;
+            width: 100%;
+        }
+
+        /* Table */
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        th {
+            text-align: left;
+            padding: 11px 14px;
+            font-size: 0.7rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            border-bottom: 1px solid var(--border);
+            background: rgba(6, 10, 20, 0.55);
+        }
+        td {
+            padding: 11px 14px;
+            border-bottom: 1px solid rgba(56, 189, 248, 0.08);
+        }
+        tr:hover td { background: rgba(56, 189, 248, 0.04); }
+        .node-tag {
+            background: rgba(56, 189, 248, 0.1);
+            color: var(--text-dim);
+            padding: 2px 8px;
+            border-radius: 5px;
+            font-size: 0.78rem;
+        }
+
+        @media (max-width: 960px) {
+            .app-shell { flex-direction: column; }
+            .sidebar {
+                width: 100%;
+                height: auto;
+                position: static;
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+            }
+            .side-nav {
+                flex-direction: row;
+                flex-wrap: wrap;
+            }
+            .side-item {
+                flex: 1 1 240px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <div class="mission-id">
+            <span class="mission-tag mono">CC-01 // NOMINAL LINK</span>
+            <div>
+                <div class="mission-title">ColdChain Mission Control</div>
+                <div class="mission-sub mono">THERMAL ENVELOPE [2.0 °C — 8.0 °C] • TELEMETRY BUS</div>
+            </div>
+        </div>
+        <div class="top-actions">
+            <button type="button" id="threshold-alert-btn" class="threshold-alert-btn" title="Cliquer pour voir l'alerte active">
+                <span class="alert-dot"></span>
+                <span id="threshold-alert-text">SEUIL OK (2–8 °C)</span>
+            </button>
+            <div class="lock-status mono" id="link-status-badge">
+                <span class="beacon"></span>
+                <span id="link-status-text">LIVE POLL 5S</span>
+            </div>
+            <a href="{% url 'incident_archive' %}" class="telemetry-link mono">Archive</a>
+            <a href="/admin/" class="telemetry-link mono">Admin</a>
+        </div>
+    </header>
+
+    <div class="app-shell">
+        <aside class="sidebar" aria-label="Navigation principale">
+            <div class="sidebar-label mono">Navigation dynamique</div>
+            <nav class="side-nav">
+                <div class="side-item">
+                    <div class="side-row">
+                        <a href="#section-historique" class="side-link active">Historique des mesures</a>
+                        <button type="button" class="side-plus-btn" data-detail="detail-historique" aria-expanded="false" title="Afficher plus d'infos">+</button>
+                    </div>
+                    <div class="side-detail-box hidden" id="detail-historique">
+                        <div>Dernières trames enregistrées en base SQLite via <strong>run_mqtt_worker</strong>.</div>
+                        <div class="mono" style="margin-top:4px; color:var(--cyan);" id="side-stat-latest">Dernière T : --.- °C</div>
+                    </div>
+                </div>
+
+                <div class="side-item">
+                    <div class="side-row">
+                        <a href="#section-capteurs" class="side-link">Capteurs</a>
+                        <button type="button" class="side-plus-btn" data-detail="detail-capteurs" aria-expanded="false" title="Afficher plus d'infos">+</button>
+                    </div>
+                    <div class="side-detail-box hidden" id="detail-capteurs">
+                        <div>Nœud : <strong class="mono">esp8266-001</strong> • Capteur : <strong>DHT11</strong></div>
+                        <div class="mono" style="margin-top:4px;" id="side-stat-node">État : EN ATTENTE</div>
+                    </div>
+                </div>
+
+                <div class="side-item">
+                    <div class="side-row">
+                        <a href="#section-alertes" class="side-link">Alertes</a>
+                        <button type="button" class="side-plus-btn" data-detail="detail-alertes" aria-expanded="false" title="Afficher plus d'infos">+</button>
+                    </div>
+                    <div class="side-detail-box hidden" id="detail-alertes">
+                        <div>Déclenchement immédiat si <strong>T < 2.0 °C</strong> ou <strong>T > 8.0 °C</strong>.</div>
+                        <div class="mono" style="margin-top:4px; color:var(--rose);" id="side-stat-alert">Alerte : INACTIVE</div>
+                    </div>
+                </div>
+
+                <div class="side-item">
+                    <div class="side-row">
+                        <a href="#section-incidents" class="side-link">Incidents</a>
+                        <button type="button" class="side-plus-btn" data-detail="detail-incidents" aria-expanded="false" title="Afficher plus d'infos">+</button>
+                    </div>
+                    <div class="side-detail-box hidden" id="detail-incidents">
+                        <div>Ouverture et suivi du pic thermique jusqu'au retour dans <strong>2–8 °C</strong>.</div>
+                        <div class="mono" style="margin-top:4px; color:var(--cyan);" id="side-stat-count">Compteur : 0</div>
+                    </div>
+                </div>
+
+                <div class="side-item">
+                    <div class="side-row">
+                        <a href="{% url 'incident_archive' %}" class="side-link">Archives des incidents</a>
+                        <button type="button" class="side-plus-btn" data-detail="detail-archives" aria-expanded="false" title="Afficher plus d'infos">+</button>
+                    </div>
+                    <div class="side-detail-box hidden" id="detail-archives">
+                        <div>Historique complet des incidents clôturés et fiches détaillées par identifiant.</div>
+                    </div>
+                </div>
+
+                <div class="side-item">
+                    <div class="side-row">
+                        <a href="#section-operateurs" class="side-link">Opérateurs</a>
+                        <button type="button" class="side-plus-btn" data-detail="detail-operateurs" aria-expanded="false" title="Afficher plus d'infos">+</button>
+                    </div>
+                    <div class="side-detail-box hidden" id="detail-operateurs">
+                        <div>Escalade : <strong>OP1</strong> (>0), <strong>OP2</strong> (>3), <strong>OP3</strong> (>6) avec accusé et note.</div>
+                    </div>
+                </div>
+
+                <div class="side-item">
+                    <div class="side-row">
+                        <a href="#section-parametres" class="side-link">Paramètres</a>
+                        <button type="button" class="side-plus-btn" data-detail="detail-parametres" aria-expanded="false" title="Afficher plus d'infos">+</button>
+                    </div>
+                    <div class="side-detail-box hidden" id="detail-parametres">
+                        <div>Enveloppe : <strong>[2.0 °C — 8.0 °C]</strong> • Rafraîchissement : <strong>5 s</strong>.</div>
+                    </div>
+                </div>
+            </nav>
+        </aside>
+
+        <main class="container">
+            <!-- Capteurs & Actionneur -->
+            <section class="kpi-row" id="section-capteurs">
+                <div class="panel">
+                    <div class="panel-head">
+                        <span class="label-code">Channel 01 // Temperature</span>
+                        <span class="chip chip-cyan mono">RANGE 2–8°C</span>
+                    </div>
+                    <div class="readout readout-temp mono" id="temp">
+                        {% if latest %}{{ latest.temperature|floatformat:1 }} °C{% else %}--.- °C{% endif %}
+                    </div>
+                    <div class="sub-readout mono" id="temp-time">
+                        {% if latest %}{{ latest.created_at|date:"d/m/Y H:i:s" }}{% else %}AWAITING PACKET...{% endif %}
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-head">
+                        <span class="label-code">Channel 02 // Relative Humidity</span>
+                        <span class="chip chip-cyan mono">DHT11</span>
+                    </div>
+                    <div class="readout readout-hum mono" id="hum">
+                        {% if latest %}{{ latest.humidity|floatformat:1 }} %{% else %}--.- %{% endif %}
+                    </div>
+                    <div class="gauge-track">
+                        <div class="gauge-fill" id="hum-bar" style="width: {% if latest %}{{ latest.humidity }}{% else %}0{% endif %}%;"></div>
+                    </div>
+                    <div class="sub-readout mono" style="margin-top: 9px;" id="hum-time">
+                        NODE : {% if latest %}{{ latest.device_id }}{% else %}ESP8266-001{% endif %}
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-head">
+                        <span class="label-code">Actuator // Beacon LED</span>
+                        <span class="chip chip-cyan mono">MQTT CMD</span>
+                    </div>
+                    <div class="sub-readout mono">Remote signal to payload node</div>
+                    <div class="cmd-grid">
+                        <form method="post" action="{% url 'toggle_led' 'ON' %}">
+                            {% csrf_token %}
+                            <button type="submit" class="cmd-btn cmd-on">LED ON</button>
+                        </form>
+                        <form method="post" action="{% url 'toggle_led' 'OFF' %}">
+                            {% csrf_token %}
+                            <button type="submit" class="cmd-btn cmd-off">LED OFF</button>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Alertes, Incidents & Opérateurs -->
+            <section class="panel" id="section-alertes">
+                <div id="section-incidents" class="inc-bar">
+                    <div>
+                        <div class="label-code" style="margin-bottom: 3px;">Anomaly & Crew Protocol</div>
+                        <div id="incident-status" class="sub-readout mono">NOMINAL — NO ACTIVE ANOMALY</div>
+                    </div>
+                    <div class="inc-metrics mono">
+                        <span id="incident-badge" class="chip chip-nominal">OK</span>
+                        <span>COUNT : <strong id="incident-counter" style="color: var(--cyan);">0</strong></span>
+                    </div>
+                </div>
+
+                <div class="ops-grid" id="section-operateurs">
+                    <div class="op-module hidden" id="op1">
+                        <div class="op-top">
+                            <span class="op-title">OPERATOR 01</span>
+                            <span id="op1_ack_status" class="op-stamp mono">UNACKNOWLEDGED</span>
+                        </div>
+                        <label class="ack-toggle mono">
+                            <span>Acknowledge alert</span>
+                            <input type="checkbox" id="op1_ack">
+                        </label>
+                        <textarea id="op1_comment" placeholder="Log diagnostic note..."></textarea>
+                        <div class="op-bottom">
+                            <span class="op-stamp mono" id="op1_status">-</span>
+                            <button type="button" class="btn-ack" id="op1_save">Commit</button>
+                        </div>
+                        <div class="op-confirmed mono" id="op1_show"></div>
+                    </div>
+
+                    <div class="op-module hidden" id="op2">
+                        <div class="op-top">
+                            <span class="op-title">OPERATOR 02</span>
+                            <span id="op2_ack_status" class="op-stamp mono">UNACKNOWLEDGED</span>
+                        </div>
+                        <label class="ack-toggle mono">
+                            <span>Acknowledge alert</span>
+                            <input type="checkbox" id="op2_ack">
+                        </label>
+                        <textarea id="op2_comment" placeholder="Log diagnostic note..."></textarea>
+                        <div class="op-bottom">
+                            <span class="op-stamp mono" id="op2_status">-</span>
+                            <button type="button" class="btn-ack" id="op2_save">Commit</button>
+                        </div>
+                        <div class="op-confirmed mono" id="op2_show"></div>
+                    </div>
+
+                    <div class="op-module hidden" id="op3">
+                        <div class="op-top">
+                            <span class="op-title">OPERATOR 03</span>
+                            <span id="op3_ack_status" class="op-stamp mono">UNACKNOWLEDGED</span>
+                        </div>
+                        <label class="ack-toggle mono">
+                            <span>Acknowledge alert</span>
+                            <input type="checkbox" id="op3_ack">
+                        </label>
+                        <textarea id="op3_comment" placeholder="Log diagnostic note..."></textarea>
+                        <div class="op-bottom">
+                            <span class="op-stamp mono" id="op3_status">-</span>
+                            <button type="button" class="btn-ack" id="op3_save">Commit</button>
+                        </div>
+                        <div class="op-confirmed mono" id="op3_show"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Dual-Axis Telemetry Plot -->
+            <section class="panel">
+                <div class="panel-head">
+                    <span class="label-code">Oscilloscope // Dual-Axis Telemetry Stream (20 Frames)</span>
+                    <div class="head-actions">
+                        <button type="button" class="mini-btn mono" id="toggle-series-mode">MODE : RAW</button>
+                        <span class="chip chip-cyan mono">LIMITS 2.0–8.0°C</span>
+                    </div>
+                </div>
+                <div class="chart-box">
+                    <canvas id="telemetryChart"></canvas>
+                </div>
+            </section>
+
+            <!-- Historique des mesures -->
+            <section class="panel" id="section-historique">
+                <div class="panel-head">
+                    <span class="label-code">Historique des mesures // Downlink Log (Last 15 Frames)</span>
+                    <div class="head-actions">
+                        <button type="button" class="mini-btn mono" id="export-csv-btn">EXPORT CSV</button>
+                        <span class="op-stamp mono">SQLITE PERSISTENCE</span>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table class="mono" id="history-table">
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Node</th>
+                                <th>Temp (°C)</th>
+                                <th>Humidity (%)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-tbody">
+                            {% for row in history %}
+                            <tr>
+                                <td>{{ row.created_at|date:"d/m/Y H:i:s" }}</td>
+                                <td><span class="node-tag">{{ row.device_id }}</span></td>
+                                <td style="color: var(--rose); font-weight: 700;">{{ row.temperature }} °C</td>
+                                <td style="color: var(--cyan); font-weight: 700;">{{ row.humidity }} %</td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="4" style="text-align:center; color:#64748b; padding:20px;">NO TELEMETRY FRAMES</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Paramètres -->
+            <section class="panel" id="section-parametres">
+                <div class="panel-head">
+                    <span class="label-code">Paramètres // Supervision Rules</span>
+                    <span class="chip chip-cyan mono">COLDCHAIN CONFIG</span>
+                </div>
+                <div class="params-grid mono">
+                    <div class="param-box">
+                        <div class="label-code" style="margin-bottom:4px;">Plage thermique nominale</div>
+                        <div>2.0 °C ≤ T ≤ 8.0 °C</div>
+                    </div>
+                    <div class="param-box">
+                        <div class="label-code" style="margin-bottom:4px;">Escalier opérateurs</div>
+                        <div>OP1 > 0 • OP2 > 3 • OP3 > 6</div>
+                    </div>
+                    <div class="param-box">
+                        <div class="label-code" style="margin-bottom:4px;">Polling & capteur</div>
+                        <div>5s • DHT11 (esp8266-001)</div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const MIN_OK = 2;
+        const MAX_OK = 8;
+        let usePerturbedSeries = false;
+        let latestRawTemps = [];
+        let latestRawHums = [];
+
+        function getCookie(name) {
+            const value = `; ${document.cookie}`;
+            const parts = value.split(`; ${name}=`);
+            if (parts.length === 2) return parts.pop().split(";").shift();
+            return "";
+        }
+
+        function formatAge(seconds) {
+            const s = Math.max(0, Math.floor(seconds));
+            const days = Math.floor(s / 86400);
+            const hours = Math.floor((s % 86400) / 3600);
+            const mins = Math.floor((s % 3600) / 60);
+            const secs = s % 60;
+            if (days > 0) return `${days}j ${hours}h ${mins}min ${secs}s`;
+            if (hours > 0) return `${hours}h ${mins}min ${secs}s`;
+            if (mins > 0) return `${mins}min ${secs}s`;
+            return `${secs}s`;
+        }
+
+        function updateThresholdAlertButton(tempVal) {
+            const btn = document.getElementById("threshold-alert-btn");
+            const txt = document.getElementById("threshold-alert-text");
+            const sideAlert = document.getElementById("side-stat-alert");
+            const sideLatest = document.getElementById("side-stat-latest");
+            if (!btn || !txt) return;
+
+            const t = Number(tempVal);
+            btn.classList.remove("is-breach");
+
+            if (Number.isNaN(t)) {
+                txt.textContent = "CAPTEUR EN ATTENTE";
+                if (sideAlert) sideAlert.textContent = "Alerte : EN ATTENTE";
+                return;
+            }
+            if (sideLatest) sideLatest.textContent = `Dernière T : ${t.toFixed(1)} °C`;
+
+            if (t < MIN_OK) {
+                btn.classList.add("is-breach");
+                txt.textContent = `ALERTE < 2°C (${t.toFixed(1)} °C)`;
+                if (sideAlert) sideAlert.textContent = `Alerte : BASSE (< 2°C) ${t.toFixed(1)} °C`;
+            } else if (t > MAX_OK) {
+                btn.classList.add("is-breach");
+                txt.textContent = `ALERTE > 8°C (${t.toFixed(1)} °C)`;
+                if (sideAlert) sideAlert.textContent = `Alerte : HAUTE (> 8°C) ${t.toFixed(1)} °C`;
+            } else {
+                txt.textContent = `SEUIL OK (${t.toFixed(1)} °C)`;
+                if (sideAlert) sideAlert.textContent = "Alerte : AUCUNE (2–8 °C)";
+            }
+        }
+
+        function updateLinkBadge(diffSec) {
+            const badge = document.getElementById("link-status-badge");
+            const txt = document.getElementById("link-status-text");
+            const sideNode = document.getElementById("side-stat-node");
+            if (!badge || !txt) return;
+
+            if (!Number.isNaN(diffSec) && diffSec > 20) {
+                badge.classList.add("is-stale");
+                txt.textContent = `STALE (${Math.floor(diffSec)}S)`;
+                if (sideNode) sideNode.textContent = "État : INACTIF (> 20s)";
+            } else {
+                badge.classList.remove("is-stale");
+                txt.textContent = "LIVE POLL 5S";
+                if (sideNode) sideNode.textContent = "État : EN LIGNE";
+            }
+        }
+
+        function safeParseJsonArray(rawStr) {
+            try {
+                const parsed = JSON.parse(rawStr);
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        const initialLabels = safeParseJsonArray('{{ chart_labels|default:"[]"|escapejs }}');
+        const initialTemps = safeParseJsonArray('{{ chart_temps|default:"[]"|escapejs }}');
+        const initialHums = safeParseJsonArray('{{ chart_hums|default:"[]"|escapejs }}');
+        latestRawTemps = initialTemps.map(Number).filter((v) => !Number.isNaN(v));
+        latestRawHums = initialHums.map(Number).filter((v) => !Number.isNaN(v));
+
+        function perturbSeries(values, amp, phaseOffset) {
+            return values.map((v, idx) => {
+                const wave = Math.sin(idx * 1.15 + phaseOffset) * amp + Math.cos(idx * 2.3 - phaseOffset) * (amp * 0.45);
+                return Number((Number(v) + wave).toFixed(2));
+            });
+        }
+
+        function formatSeriesForChart(rawArr, amp, phaseOffset) {
+            return usePerturbedSeries ? perturbSeries(rawArr, amp, phaseOffset) : rawArr;
+        }
+
+        const thresholdLinesPlugin = {
+            id: "thresholdLinesPlugin",
+            afterDatasetsDraw(chart) {
+                const { ctx, chartArea, scales } = chart;
+                if (!chartArea || !scales.y) return;
+
+                const drawLimit = (val, text, strokeStyle, textColor) => {
+                    const yPos = scales.y.getPixelForValue(val);
+                    if (yPos < chartArea.top || yPos > chartArea.bottom) return;
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.setLineDash([5, 5]);
+                    ctx.lineWidth = 1.3;
+                    ctx.strokeStyle = strokeStyle;
+                    ctx.moveTo(chartArea.left, yPos);
+                    ctx.lineTo(chartArea.right, yPos);
+                    ctx.stroke();
+
+                    ctx.fillStyle = textColor;
+                    ctx.font = "600 11px 'JetBrains Mono', monospace";
+                    ctx.fillText(text, chartArea.left + 8, yPos - 5);
+                    ctx.restore();
+                };
+
+                drawLimit(MAX_OK, "LIMIT 8.0°C", "rgba(251, 191, 36, 0.8)", "#fbbf24");
+                drawLimit(MIN_OK, "LIMIT 2.0°C", "rgba(56, 189, 248, 0.75)", "#7dd3fc");
+            }
+        };
+
+        const ctx = document.getElementById("telemetryChart").getContext("2d");
+
+        const tempArea = ctx.createLinearGradient(0, 0, 0, 340);
+        tempArea.addColorStop(0, "rgba(251, 113, 133, 0.28)");
+        tempArea.addColorStop(1, "rgba(251, 113, 133, 0.0)");
+
+        const humArea = ctx.createLinearGradient(0, 0, 0, 340);
+        humArea.addColorStop(0, "rgba(56, 189, 248, 0.25)");
+        humArea.addColorStop(1, "rgba(56, 189, 248, 0.0)");
+
+        const chart = new Chart(ctx, {
+            type: "line",
+            plugins: [thresholdLinesPlugin],
+            data: {
+                labels: initialLabels,
+                datasets: [
+                    {
+                        label: "TEMP (°C)",
+                        data: formatSeriesForChart(latestRawTemps, 0.65, 0.4),
+                        borderColor: "#fb7185",
+                        backgroundColor: tempArea,
+                        pointBackgroundColor: "#090d16",
+                        pointBorderColor: "#fb7185",
+                        pointBorderWidth: 2,
+                        pointRadius: 3.5,
+                        pointHoverRadius: 6,
+                        borderWidth: 2.4,
+                        tension: 0.32,
+                        fill: true,
+                        yAxisID: "y"
+                    },
+                    {
+                        label: "HUMIDITY (%)",
+                        data: formatSeriesForChart(latestRawHums, 2.2, 2.1),
+                        borderColor: "#38bdf8",
+                        backgroundColor: humArea,
+                        pointBackgroundColor: "#090d16",
+                        pointBorderColor: "#38bdf8",
+                        pointBorderWidth: 2,
+                        pointRadius: 3.5,
+                        pointHoverRadius: 6,
+                        borderWidth: 2.4,
+                        tension: 0.32,
+                        fill: true,
+                        yAxisID: "y1"
+                    }
+                ]
+            },
+            options: {
+                animation: false,
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: "index", intersect: false },
+                plugins: {
+                    legend: {
+                        position: "top",
+                        labels: {
+                            color: "#cbd5e1",
+                            font: { family: "'JetBrains Mono', monospace", size: 11 },
+                            usePointStyle: true,
+                            boxWidth: 8,
+                            padding: 18
+                        }
+                    },
+                    tooltip: {
+                        backgroundColor: "#090d16",
+                        borderColor: "rgba(56, 189, 248, 0.35)",
+                        borderWidth: 1,
+                        titleFont: { family: "'JetBrains Mono', monospace", size: 11 },
+                        bodyFont: { family: "'JetBrains Mono', monospace", size: 12 },
+                        padding: 10
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { color: "rgba(56, 189, 248, 0.06)" },
+                        ticks: {
+                            color: "#64748b",
+                            font: { family: "'JetBrains Mono', monospace", size: 10 },
+                            maxRotation: 0
+                        }
+                    },
+                    y: {
+                        type: "linear",
+                        position: "left",
+                        grace: "22%",
+                        grid: { color: "rgba(251, 113, 133, 0.08)" },
+                        ticks: { color: "#fb7185", font: { family: "'JetBrains Mono', monospace", size: 10 } },
+                        title: { display: true, text: "TEMP (°C)", color: "#fb7185", font: { family: "'JetBrains Mono', monospace", size: 11 } }
+                    },
+                    y1: {
+                        type: "linear",
+                        position: "right",
+                        grace: "28%",
+                        grid: { drawOnChartArea: false },
+                        ticks: { color: "#38bdf8", font: { family: "'JetBrains Mono', monospace", size: 10 } },
+                        title: { display: true, text: "HUM (%)", color: "#38bdf8", font: { family: "'JetBrains Mono', monospace", size: 11 } }
+                    }
+                }
+            }
+        });
+
+        function renderOperatorFromBackend(opNum, incData) {
+            const prefix = `op${opNum}`;
+            const ack = !!incData[`${prefix}_ack`];
+            const comment = incData[`${prefix}_comment`] || "";
+            const savedAt = incData[`${prefix}_saved_at`];
+
+            const cb = document.getElementById(`${prefix}_ack`);
+            const ta = document.getElementById(`${prefix}_comment`);
+            const ackStatus = document.getElementById(`${prefix}_ack_status`);
+            const savedEl = document.getElementById(`${prefix}_status`);
+            const showEl = document.getElementById(`${prefix}_show`);
+
+            cb.checked = ack;
+            if (document.activeElement !== ta && !ta.dataset.dirty) {
+                ta.value = comment;
+            }
+            ackStatus.textContent = ack ? "ACK LOCKED ✅" : "UNACKNOWLEDGED";
+            savedEl.textContent = savedAt ? new Date(savedAt).toLocaleString() : "-";
+            showEl.textContent = comment ? `LOG : ${comment}` : "";
+        }
+
+        function setIncidentUI(incData, tempVal) {
+            const badge = document.getElementById("incident-badge");
+            const status = document.getElementById("incident-status");
+            const counterEl = document.getElementById("incident-counter");
+            const sideCount = document.getElementById("side-stat-count");
+
+            const op1 = document.getElementById("op1");
+            const op2 = document.getElementById("op2");
+            const op3 = document.getElementById("op3");
+
+            const isOpen = !!incData.is_open || (tempVal < MIN_OK || tempVal > MAX_OK);
+            const counter = Number(incData.counter || 0);
+            counterEl.textContent = String(counter);
+            if (sideCount) sideCount.textContent = `Compteur : ${counter}`;
+
+            if (!isOpen) {
+                badge.textContent = "OK";
+                badge.classList.remove("chip-critical");
+                badge.classList.add("chip-nominal");
+                status.textContent = "NOMINAL — THERMAL RANGE 2.0–8.0 °C";
+                op1.classList.add("hidden");
+                op2.classList.add("hidden");
+                op3.classList.add("hidden");
+                return;
+            }
+
+            badge.textContent = "ALERT";
+            badge.classList.remove("chip-nominal");
+            badge.classList.add("chip-critical");
+            status.textContent = `ANOMALY ACTIVE — PEAK ${Number(incData.max_temp || tempVal).toFixed(1)} °C`;
+
+            if (counter > 0) op1.classList.remove("hidden"); else op1.classList.add("hidden");
+            if (counter > 3) op2.classList.remove("hidden"); else op2.classList.add("hidden");
+            if (counter > 6) op3.classList.remove("hidden"); else op3.classList.add("hidden");
+
+            renderOperatorFromBackend(1, incData);
+            renderOperatorFromBackend(2, incData);
+            renderOperatorFromBackend(3, incData);
+        }
+
+        async function saveOperator(opNum) {
+            const prefix = `op${opNum}`;
+            const ack = document.getElementById(`${prefix}_ack`).checked;
+            const comment = document.getElementById(`${prefix}_comment`).value;
+
+            const res = await fetch("/incident/update/", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": getCookie("csrftoken")
+                },
+                body: JSON.stringify({ op: opNum, ack, comment })
+            });
+
+            if (res.ok) {
+                document.getElementById(`${prefix}_comment`).dataset.dirty = "";
+                const updated = await res.json();
+                renderOperatorFromBackend(opNum, updated);
+            }
+        }
+
+        [1, 2, 3].forEach((opNum) => {
+            const ta = document.getElementById(`op${opNum}_comment`);
+            ta.addEventListener("input", () => { ta.dataset.dirty = "1"; });
+            document.getElementById(`op${opNum}_save`).addEventListener("click", () => saveOperator(opNum));
+        });
+
+        function exportHistoryToCsv() {
+            const rows = document.querySelectorAll("#history-table tr");
+            if (!rows.length) return;
+            const lines = [];
+            rows.forEach((tr) => {
+                const cells = Array.from(tr.querySelectorAll("th, td")).map((td) => {
+                    const text = td.textContent.trim().replace(/"/g, '""');
+                    return `"${text}"`;
+                });
+                if (cells.length) lines.push(cells.join(";"));
+            });
+            const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "coldchain_mesures.csv";
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        async function refreshDashboard() {
+            try {
+                const [latestRes, incRes] = await Promise.all([
+                    fetch("/latest/"),
+                    fetch("/incident/status/")
+                ]);
+                if (!latestRes.ok) return;
+
+                const data = await latestRes.json();
+                const incData = incRes.ok ? await incRes.json() : { is_open: false, counter: 0 };
+
+                const t = Number(data.temperature);
+                const h = Number(data.humidity);
+                const date = new Date(data.timestamp);
+                const diffSec = (Date.now() - date.getTime()) / 1000;
+
+                if (!Number.isNaN(t)) {
+                    document.getElementById("temp").textContent = `${t.toFixed(1)} °C`;
+                    updateThresholdAlertButton(t);
+                }
+                if (!Number.isNaN(h)) {
+                    document.getElementById("hum").textContent = `${h.toFixed(1)} %`;
+                    document.getElementById("hum-bar").style.width = `${Math.max(0, Math.min(100, h))}%`;
+                }
+                if (!Number.isNaN(date.getTime())) {
+                    document.getElementById("temp-time").textContent =
+                        `FRAME T-${formatAge(diffSec)} (${date.toLocaleTimeString()})`;
+                    updateLinkBadge(diffSec);
+                }
+                if (data.device_id) {
+                    document.getElementById("hum-time").textContent = `NODE : ${data.device_id}`;
+                }
+
+                setIncidentUI(incData, t);
+
+                if (Array.isArray(data.chart_labels) && Array.isArray(data.chart_temps) && Array.isArray(data.chart_hums)) {
+                    latestRawTemps = data.chart_temps.map(Number);
+                    latestRawHums = data.chart_hums.map(Number);
+                    chart.data.labels = data.chart_labels;
+                    chart.data.datasets[0].data = formatSeriesForChart(latestRawTemps, 0.65, 0.4);
+                    chart.data.datasets[1].data = formatSeriesForChart(latestRawHums, 2.2, 2.1);
+                    chart.update();
+                }
+
+                if (Array.isArray(data.history)) {
+                    const tbody = document.getElementById("history-tbody");
+                    if (tbody) {
+                        tbody.innerHTML = data.history.map((row) => `
+                            <tr>
+                                <td>${row.timestamp || ""}</td>
+                                <td><span class="node-tag">${row.device_id || "ESP8266-001"}</span></td>
+                                <td style="color: var(--rose); font-weight: 700;">${row.temperature} °C</td>
+                                <td style="color: var(--cyan); font-weight: 700;">${row.humidity} %</td>
+                            </tr>
+                        `).join("");
+                    }
+                }
+            } catch (err) {
+                console.error("Erreur refreshDashboard :", err);
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            const initialTempText = document.getElementById("temp")?.textContent || "";
+            const parsedInit = parseFloat(initialTempText.replace(",", "."));
+            updateThresholdAlertButton(parsedInit);
+
+            document.getElementById("threshold-alert-btn")?.addEventListener("click", () => {
+                document.getElementById("section-alertes")?.scrollIntoView({ behavior: "smooth" });
+            });
+
+            document.getElementById("export-csv-btn")?.addEventListener("click", exportHistoryToCsv);
+
+            document.getElementById("toggle-series-mode")?.addEventListener("click", (e) => {
+                usePerturbedSeries = !usePerturbedSeries;
+                e.currentTarget.textContent = usePerturbedSeries ? "MODE : PERTURBED" : "MODE : RAW";
+                chart.data.datasets[0].data = formatSeriesForChart(latestRawTemps, 0.65, 0.4);
+                chart.data.datasets[1].data = formatSeriesForChart(latestRawHums, 2.2, 2.1);
+                chart.update();
+            });
+
+            document.querySelectorAll(".side-plus-btn").forEach((btn) => {
+                btn.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    const detailId = btn.dataset.detail;
+                    const box = detailId ? document.getElementById(detailId) : null;
+                    if (!box) return;
+
+                    const isNowOpen = box.classList.contains("hidden");
+                    box.classList.toggle("hidden", !isNowOpen);
+                    btn.classList.toggle("is-open", isNowOpen);
+                    btn.textContent = isNowOpen ? "−" : "+";
+                    btn.setAttribute("aria-expanded", String(isNowOpen));
+
+                    const link = btn.closest(".side-item")?.querySelector(".side-link");
+                    const href = link?.getAttribute("href");
+                    if (href && href.startsWith("#")) {
+                        document.querySelector(href)?.scrollIntoView({ behavior: "smooth" });
+                    }
+                });
+            });
+
+            document.querySelectorAll('.side-link[href^="#"]').forEach((link) => {
+                link.addEventListener("click", () => {
+                    document.querySelectorAll(".side-link").forEach((el) => el.classList.remove("active"));
+                    link.classList.add("active");
+                });
+            });
+
+            refreshDashboard();
+            setInterval(refreshDashboard, 5000);
+        });
+    </script>
+</body>
+</html>

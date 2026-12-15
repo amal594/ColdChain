@@ -1,8 +1,12 @@
 from django.contrib import admin
 from .models import Dht11
-
 admin.site.register(Dht11)
-from django.contrib import admin
+from .models import TelemetryReading
+from .models import TelemetryReading, Incident
 
-# Register your models herepython manage.py makemigrations DHT
-# python manage.py migrate.
+@admin.register(TelemetryReading)
+class TelemetryReadingAdmin(admin.ModelAdmin):
+    list_display = ("device_id", "temperature", "humidity", "created_at")
+    list_filter = ("device_id",)
+
+admin.site.register(Incident)

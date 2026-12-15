@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ColdChain IoT — Archive des Incidents</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #f1f5f9;
+            --surface: #ffffff;
+            --text: #0f172a;
+            --muted: #64748b;
+            --border: #e2e8f0;
+            --primary: #2563eb;
+            --danger: #ef4444;
+            --radius: 14px;
+            --shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+        .navbar {
+            background: #0f172a;
+            color: #fff;
+            padding: 16px 32px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 1.2rem;
+            font-weight: 700;
+        }
+        .brand-icon {
+            background: var(--primary);
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            display: grid;
+            place-items: center;
+        }
+        .nav-links { display: flex; gap: 12px; align-items: center; }
+        .nav-btn {
+            color: #e2e8f0;
+            text-decoration: none;
+            padding: 7px 14px;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            transition: all 0.2s;
+        }
+        .nav-btn:hover { background: #1e293b; color: #fff; }
+        .container { max-width: 1180px; margin: 28px auto; padding: 0 20px 40px; }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 24px;
+            box-shadow: var(--shadow);
+        }
+        .header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 18px;
+        }
+        h1 { font-size: 1.25rem; font-weight: 700; }
+        .pill {
+            background: #f1f5f9;
+            color: #334155;
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 0.82rem;
+            font-weight: 600;
+        }
+        .table-wrapper { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+        th {
+            text-align: left;
+            padding: 12px 16px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--muted);
+            background: #f8fafc;
+            border-bottom: 1px solid var(--border);
+        }
+        td { padding: 13px 16px; border-bottom: 1px solid var(--border); }
+        tbody tr:hover { background: #f8fafc; }
+        .temp-max { color: var(--danger); font-weight: 700; }
+        .btn-detail {
+            display: inline-block;
+            text-decoration: none;
+            background: var(--primary);
+            color: #fff;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 0.82rem;
+            font-weight: 600;
+        }
+        .btn-detail:hover { opacity: 0.92; }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="brand">
+            <div class="brand-icon">❄️</div>
+            <span>ColdChain <span style="font-weight:400; color:#94a3b8;">IoT</span></span>
+        </div>
+        <div class="nav-links">
+            <a href="{% url 'dashboard' %}" class="nav-btn">Dashboard</a>
+            <a href="/admin/" class="nav-btn">Administration</a>
+        </div>
+    </nav>
+
+    <main class="container">
+        <section class="card">
+            <div class="header-row">
+                <h1>Archive des Incidents Clôturés</h1>
+                <span class="pill">{{ incidents|length }} incident(s)</span>
+            </div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Début</th>
+                            <th>Fin</th>
+                            <th>Compteur</th>
+                            <th>Température max</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for inc in incidents %}
+                        <tr>
+                            <td><strong>#{{ inc.id }}</strong></td>
+                            <td>{{ inc.start_at|date:"d/m/Y H:i:s" }}</td>
+                            <td>{% if inc.end_at %}{{ inc.end_at|date:"d/m/Y H:i:s" }}{% else %}-{% endif %}</td>
+                            <td>{{ inc.counter }}</td>
+                            <td class="temp-max">{{ inc.max_temp|floatformat:1 }} °C</td>
+                            <td><a href="{% url 'incident_detail' inc.pk %}" class="btn-detail">Détails</a></td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" style="text-align:center; color:#64748b; padding:24px;">
+                                Aucun incident archivé pour le moment.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</body>
+</html>
